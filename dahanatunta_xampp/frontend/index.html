@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DAHANATUNTA — Smart Monitoring Lahan Gambut</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-deep: #081220;
+      --bg-card: rgba(15, 29, 50, 0.88);
+      --border-glass: rgba(148, 163, 184, 0.18);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #2563eb;
+      --accent-cyan: #0ea5e9;
+      --accent-green: #22c55e;
+      --accent-orange: #f97316;
+      --accent-purple: #8b5cf6;
+      --accent-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at 25% 10%, #132847 0%, #081220 55%, #050b14 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .hidden { display: none !important; }
+
+    /* LAYOUT UTAMA: SIDEBAR KIRI + KONTEN KANAN */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 235px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: linear-gradient(180deg, #0c1a2e 0%, #081424 65%, #0a242b 100%);
+      border-right: 1px solid var(--border-glass);
+      padding: 1.25rem 1rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .main-area {
+      padding: 1.25rem 1.6rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    /* LOGO & BRANDING SIDEBAR */
+    .brand-card {
+      text-align: center;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border-glass);
+      margin-bottom: 1rem;
+    }
+    .logo-row {
+      display: flex;
+      justify-content: center;
+      gap: 0.65rem;
+      margin-bottom: 0.7rem;
+    }
+    .logo-badge {
+      width: 64px;
+      height: 64px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+    }
+    .logo-badge img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .brand-name { font-size: 1.08rem; font-weight: 800; letter-spacing: 0.03em; color: #fff; }
+    .brand-tagline { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.2rem; line-height: 1.35; }
+
+    .side-nav { display: flex; flex-direction: column; gap: 0.4rem; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      width: 100%;
+      padding: 0.68rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+      text-align: left;
+    }
+    .nav-item:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(37, 99, 235, 0.42), rgba(14, 165, 233, 0.18));
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #fff;
+    }
+    .nav-badge {
+      margin-left: auto;
+      background: var(--accent-red);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 99px;
+    }
+
+    .sidebar-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid var(--border-glass);
+    }
+    .btn-sim-dark {
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      padding: 0.6rem 0.75rem;
+      border-radius: 9px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-sim-dark:hover { background: rgba(239, 68, 68, 0.32); color: #fff; }
+    .peat-quote { font-size: 0.73rem; color: #86efac; text-align: center; font-style: italic; line-height: 1.35; }
+
+    /* HEADER ATAS */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .welcome-title { font-size: 1.28rem; font-weight: 800; }
+    .welcome-title span { font-weight: 500; color: #cbd5e1; }
+    .welcome-sub { font-size: 0.76rem; color: var(--text-muted); margin-top: 0.1rem; }
+
+    .topbar-right { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .dark-select {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      color: #fff;
+      padding: 0.5rem 0.85rem;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      min-width: 250px;
+    }
+    .status-clock-pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      padding: 0.5rem 0.85rem;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .online-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
+
+    /* GRID 3 BARIS DASHBOARD */
+    .dash-grid { display: flex; flex-direction: column; gap: 1.1rem; }
+    .row-top-3 { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 1.1rem; }
+    .row-mid-3 { display: grid; grid-template-columns: 1.55fr 0.82fr 0.82fr; gap: 1.1rem; }
+    .row-bot-3 { display: grid; grid-template-columns: 1.35fr 1fr 0.95fr; gap: 1.1rem; }
+
+    .glass-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: 15px;
+      padding: 1.05rem 1.2rem;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+    }
+
+    /* BARIS 1 CARDS */
+    .status-card { display: flex; align-items: center; gap: 0.9rem; }
+    .status-card.green-border { border-color: rgba(34, 197, 94, 0.45); background: linear-gradient(135deg, rgba(20, 83, 45, 0.35), rgba(15, 29, 50, 0.9)); }
+    .status-card.red-border   { border-color: rgba(239, 68, 68, 0.55); background: linear-gradient(135deg, rgba(127, 29, 29, 0.42), rgba(15, 29, 50, 0.9)); }
+
+    .status-icon-box { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
+    .green-glow  { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .orange-glow { background: rgba(249, 115, 22, 0.16); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.35); }
+
+    .card-kicker { display: block; font-size: 0.72rem; color: var(--text-muted); font-weight: 600; }
+    .status-big  { display: block; font-size: 1.35rem; font-weight: 800; margin: 0.08rem 0; }
+    .card-desc   { display: block; font-size: 0.71rem; color: var(--text-muted); }
+
+    .wave-bg { position: absolute; right: 0; bottom: 0; width: 130px; height: 42px; color: rgba(74, 222, 128, 0.25); pointer-events: none; }
+
+    .weather-loc-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: linear-gradient(135deg, rgba(23, 46, 84, 0.88), rgba(15, 29, 50, 0.92));
+    }
+    .weather-half { display: flex; align-items: center; gap: 0.65rem; }
+    .sun-cloud-icon { font-size: 1.9rem; }
+    .weather-temp { display: block; font-size: 1.3rem; font-weight: 800; }
+    .loc-divider { width: 1px; height: 44px; background: var(--border-glass); }
+    .loc-name { display: block; font-size: 0.86rem; font-weight: 700; margin: 0.1rem 0; }
+
+    /* BARIS 2: ARC & RING GAUGES */
+    .panel-head { display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.85rem; }
+    .panel-head h3 { font-size: 0.92rem; font-weight: 700; }
+    .panel-head-between { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.85rem; }
+
+    .triple-gauges {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+      text-align: center;
+      position: relative;
+      z-index: 2;
+    }
+    .arc-item { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+    .depth-pill { font-size: 0.7rem; font-weight: 700; padding: 3px 11px; border-radius: 7px; color: #fff; }
+    .pill-blue   { background: var(--accent-blue); }
+    .pill-orange { background: var(--accent-orange); }
+    .pill-purple { background: var(--accent-purple); }
+
+    .arc-svg-box { position: relative; width: 118px; height: 80px; }
+    .arc-svg-box svg { width: 100%; height: 100%; }
+    .arc-bg { fill: none; stroke: rgba(148, 163, 184, 0.22); stroke-width: 10; stroke-linecap: round; }
+    .arc-fg { fill: none; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 0.45s ease; }
+    .stroke-blue   { stroke: #38bdf8; }
+    .stroke-orange { stroke: #fb923c; }
+    .stroke-purple { stroke: #a855f7; }
+    .stroke-green  { stroke: #22c55e; }
+    .stroke-cyan   { stroke: #0ea5e9; }
+
+    .arc-val {
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 1.08rem;
+      font-weight: 800;
+    }
+
+    .dot-status { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.74rem; font-weight: 600; color: #cbd5e1; }
+    .dot-green  { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-green); display: inline-block; }
+    .dot-orange { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-orange); display: inline-block; }
+    .dot-red    { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-red); display: inline-block; }
+
+    .soil-footer-art {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 15px;
+      background: linear-gradient(90deg, #14532d, #451a03, #166534);
+      opacity: 0.65;
+    }
+
+    .ring-card { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+    .ring-svg-box { position: relative; width: 134px; height: 110px; }
+    .ring-svg-box svg { width: 100%; height: 100%; }
+    .ring-bg { fill: none; stroke: rgba(148, 163, 184, 0.22); stroke-width: 11; stroke-linecap: round; }
+    .ring-fg { fill: none; stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset 0.45s ease, stroke 0.3s ease; }
+
+    .ring-center {
+      position: absolute;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+    .ring-center strong { display: block; font-size: 1.55rem; font-weight: 800; line-height: 1.1; }
+    .ring-center span   { font-size: 0.72rem; color: var(--text-muted); }
+    .wave-mini { color: #38bdf8; font-size: 1.05rem !important; font-weight: 800; }
+
+    .water-footer-art {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 14px;
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.4), rgba(56, 189, 248, 0.15));
+    }
+
+    /* BARIS 3: CHART, PETA, LOG */
+    .time-pills { display: flex; gap: 0.25rem; }
+    .t-pill {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-glass);
+      color: var(--text-muted);
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .t-pill.active { background: var(--accent-blue); color: #fff; border-color: var(--accent-blue); }
+
+    .chart-wrap { height: 185px; width: 100%; }
+    .dark-map-box { height: 185px; width: 100%; border-radius: 11px; border: 1px solid var(--border-glass); z-index: 1; }
+
+    .iqair-pill {
+      background: rgba(239, 68, 68, 0.22);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      text-decoration: none;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 99px;
+    }
+    .iqair-pill:hover { background: rgba(239, 68, 68, 0.35); color: #fff; }
+
+    .link-btn { background: none; border: none; color: #38bdf8; font-size: 0.74rem; font-weight: 600; cursor: pointer; }
+    .activity-timeline { list-style: none; display: flex; flex-direction: column; gap: 0.65rem; }
+    .activity-timeline li {
+      display: flex;
+      gap: 0.6rem;
+      align-items: flex-start;
+      font-size: 0.75rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    }
+    .act-time { color: var(--text-muted); font-family: monospace; font-size: 0.72rem; }
+    .act-text strong { display: block; color: #f1f5f9; }
+    .act-text span   { color: var(--text-muted); font-size: 0.7rem; }
+
+    /* TAB LAINNYA */
+    .two-col-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.2rem; align-items: start; }
+    .form-row-2   { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.7rem 0.8rem; border-bottom: 1px solid var(--border-glass); font-size: 0.8rem; }
+    th { color: var(--text-muted); font-size: 0.7rem; text-transform: uppercase; }
+
+    .ticket-stack { display: flex; flex-direction: column; gap: 0.8rem; }
+    .ticket-box { background: rgba(8, 18, 32, 0.7); border: 1px solid var(--border-glass); border-radius: 11px; padding: 0.9rem; }
+    .ticket-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+    .ticket-desc { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.7rem; line-height: 1.4; }
+    .ticket-bar  { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; }
+
+    .tag-pill { font-size: 0.66rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+    .tag-red   { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .tag-amber { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+    .tag-green { background: rgba(34, 197, 94, 0.22); color: #86efac; }
+
+    .dark-form { display: flex; flex-direction: column; gap: 0.8rem; }
+    .form-field { display: flex; flex-direction: column; gap: 0.28rem; }
+    .form-field label { font-size: 0.74rem; color: var(--text-muted); font-weight: 600; }
+    .form-field input, .form-field select, .form-field textarea {
+      background: rgba(8, 18, 32, 0.8);
+      border: 1px solid var(--border-glass);
+      border-radius: 8px;
+      padding: 0.55rem 0.75rem;
+      color: #fff;
+      font-size: 0.82rem;
+    }
+
+    .btn-primary-glow {
+      background: linear-gradient(90deg, #2563eb, #0ea5e9);
+      color: #fff;
+      border: none;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary-glow:disabled { opacity: 0.45; cursor: default; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border-glass); color: #cbd5e1; padding: 0.4rem 0.8rem; border-radius: 8px; font-size: 0.76rem; cursor: pointer; }
+    .btn-del   { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: none; padding: 4px 9px; border-radius: 6px; font-size: 0.72rem; cursor: pointer; }
+
+    .toast {
+      position: fixed;
+      bottom: 1.4rem;
+      right: 1.4rem;
+      background: #1e293b;
+      border: 1px solid #38bdf8;
+      color: #fff;
+      padding: 0.7rem 1.1rem;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      z-index: 999;
+    }
+
+    @media (max-width: 900px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .row-top-3, .row-mid-3, .row-bot-3, .two-col-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SIDEBAR KIRI -->
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="brand-card">
+          <div class="logo-row">
+            <div class="logo-badge" title="DAHANATUNTA">
+              <img src="assets/logo-dahanatunta.png" alt="Logo DAHANATUNTA" />
+            </div>
+            <div class="logo-badge" title="Politeknik Elektronika Negeri Surabaya">
+              <img src="assets/logo-pens.png" alt="Logo PENS" />
+            </div>
+          </div>
+          <h1 class="brand-name">DAHANATUNTA</h1>
+          <p class="brand-tagline">Smart Monitoring<br>Lahan Gambut • PENS</p>
+        </div>
+
+        <nav class="side-nav">
+          <button class="nav-item active" data-view="dashboard">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span>Dashboard</span>
+          </button>
+          <button class="nav-item" data-view="history">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Riwayat Data</span>
+          </button>
+          <button class="nav-item" data-view="notifications">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span>Notifikasi</span>
+            <span class="nav-badge" id="nav-ticket-badge">2</span>
+          </button>
+          <button class="nav-item" data-view="admin">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Pengaturan Node</span>
+          </button>
+          <button class="nav-item" data-view="about">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <span>Tentang</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn-sim-dark" id="btn-simulate-spike">Simulasi Lonjakan Panas</button>
+        <p class="peat-quote">“Lindungi Gambut,<br>Jaga Masa Depan” 🌿</p>
+      </div>
+    </aside>
+
+    <!-- KONTEN KANAN -->
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <h2 class="welcome-title">Selamat Datang, <span>Pengawas Lapangan</span></h2>
+          <p class="welcome-sub">Monitoring Real-Time Kebakaran Lahan Gambut & Prediksi Transisi Smouldering</p>
+        </div>
+
+        <div class="topbar-right">
+          <select id="node-select-dropdown" class="dark-select" aria-label="Pilih Titik Sensor"></select>
+          <div class="status-clock-pill">
+            <span class="online-dot"></span>
+            <span id="conn-text">Online</span>
+            <span style="color:#64748b">|</span>
+            <span id="live-clock">--:-- WIB</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- VIEW 1: DASHBOARD UTAMA -->
+      <main id="view-dashboard" class="dash-grid">
+        <!-- BARIS 1: 3 KARTU STATUS -->
+        <section class="row-top-3">
+          <div class="glass-card status-card green-border" id="card-system-status">
+            <div class="status-icon-box green-glow">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            </div>
+            <div>
+              <span class="card-kicker">Status Sistem</span>
+              <strong class="status-big" id="sys-status-text">Normal</strong>
+              <span class="card-desc" id="sys-status-desc">Semua parameter dalam batas aman</span>
+            </div>
+            <svg class="wave-bg" viewBox="0 0 200 60" fill="none">
+              <path d="M0 45 Q 35 20, 70 40 T 140 25 T 200 35" stroke="currentColor" stroke-width="2.5" fill="none"/>
+            </svg>
+          </div>
+
+          <div class="glass-card status-card" id="card-early-warning">
+            <div class="status-icon-box orange-glow">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2c.5 4.5 4 6.5 4 11a4 4 0 1 1-8 0c0-2.5 1.5-4.5 2-6 .5 1.5 1.5 2 2 2 0-2.5-.5-4.5 0-7Z"/></svg>
+            </div>
+            <div>
+              <span class="card-kicker">Peringatan Dini (AI)</span>
+              <strong class="status-big" id="warn-status-text">Tidak Ada</strong>
+              <span class="card-desc" id="warn-status-desc">Tidak terdeteksi potensi kebakaran</span>
+            </div>
+          </div>
+
+          <div class="glass-card weather-loc-card">
+            <div class="weather-half">
+              <div class="sun-cloud-icon">⛅</div>
+              <div>
+                <span class="card-kicker">Cuaca Saat Ini</span>
+                <strong class="weather-temp" id="weather-temp">31°C</strong>
+                <span class="card-desc" id="weather-meta">Angin 11 km/j • RH 65%</span>
+              </div>
+            </div>
+            <div class="loc-divider"></div>
+            <div>
+              <span class="card-kicker">📍 Lokasi Sektor</span>
+              <strong class="loc-name" id="loc-sector-title">Sektor B - Gambut</strong>
+              <span class="card-desc" id="loc-coords">-2.2819, 113.9182</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- BARIS 2: 3 KARTU GAUGE -->
+        <section class="row-mid-3">
+          <div class="glass-card">
+            <div class="panel-head">
+              <span>🌡️</span>
+              <h3>Suhu Tanah (Kedalaman)</h3>
+            </div>
+
+            <div class="triple-gauges">
+              <div class="arc-item">
+                <span class="depth-pill pill-blue">30 cm</span>
+                <div class="arc-svg-box">
+                  <svg viewBox="0 0 120 85">
+                    <path class="arc-bg" d="M 16 74 A 46 46 0 1 1 104 74" />
+                    <path class="arc-fg stroke-blue" id="arc-t30" stroke-dasharray="198" stroke-dashoffset="120" d="M 16 74 A 46 46 0 1 1 104 74" />
+                  </svg>
+                  <strong class="arc-val" id="val-t30">28.4°C</strong>
+                </div>
+                <span class="dot-status" id="st-t30"><i class="dot-green"></i> Normal</span>
+              </div>
+
+              <div class="arc-item">
+                <span class="depth-pill pill-orange">10 cm</span>
+                <div class="arc-svg-box">
+                  <svg viewBox="0 0 120 85">
+                    <path class="arc-bg" d="M 16 74 A 46 46 0 1 1 104 74" />
+                    <path class="arc-fg stroke-orange" id="arc-t10" stroke-dasharray="198" stroke-dashoffset="120" d="M 16 74 A 46 46 0 1 1 104 74" />
+                  </svg>
+                  <strong class="arc-val" id="val-t10">28.9°C</strong>
+                </div>
+                <span class="dot-status" id="st-t10"><i class="dot-green"></i> Normal</span>
+              </div>
+
+              <div class="arc-item">
+                <span class="depth-pill pill-purple">Antarmuka</span>
+                <div class="arc-svg-box">
+                  <svg viewBox="0 0 120 85">
+                    <path class="arc-bg" d="M 16 74 A 46 46 0 1 1 104 74" />
+                    <path class="arc-fg stroke-purple" id="arc-tint" stroke-dasharray="198" stroke-dashoffset="120" d="M 16 74 A 46 46 0 1 1 104 74" />
+                  </svg>
+                  <strong class="arc-val" id="val-tint">29.5°C</strong>
+                </div>
+                <span class="dot-status" id="st-tint"><i class="dot-green"></i> Normal</span>
+              </div>
+            </div>
+            <div class="soil-footer-art"></div>
+          </div>
+
+          <div class="glass-card ring-card">
+            <div class="panel-head">
+              <span>☁️</span>
+              <h3>Sensor CO</h3>
+            </div>
+            <div class="ring-svg-box">
+              <svg viewBox="0 0 140 120">
+                <path class="ring-bg" d="M 26 98 A 52 52 0 1 1 114 98" />
+                <path class="ring-fg stroke-green" id="ring-co" stroke-dasharray="235" stroke-dashoffset="180" d="M 26 98 A 52 52 0 1 1 114 98" />
+              </svg>
+              <div class="ring-center">
+                <strong id="val-co">3</strong>
+                <span>ppm</span>
+              </div>
+            </div>
+            <span class="dot-status" id="st-co"><i class="dot-green"></i> Aman</span>
+            <span class="card-desc">Batas Aman: &lt; 25 ppm</span>
+          </div>
+
+          <div class="glass-card ring-card">
+            <div class="panel-head">
+              <span>💧</span>
+              <h3>Sensor Air</h3>
+            </div>
+            <div class="ring-svg-box">
+              <svg viewBox="0 0 140 120">
+                <path class="ring-bg" d="M 26 98 A 52 52 0 1 1 114 98" />
+                <path class="ring-fg stroke-cyan" id="ring-moist" stroke-dasharray="235" stroke-dashoffset="75" d="M 26 98 A 52 52 0 1 1 114 98" />
+              </svg>
+              <div class="ring-center">
+                <span class="wave-mini">≈</span>
+                <strong id="val-moist">68%</strong>
+              </div>
+            </div>
+            <span class="dot-status" id="st-moist"><i class="dot-green"></i> Normal</span>
+            <span class="card-desc">Kelembaban Tanah Gambut</span>
+            <div class="water-footer-art"></div>
+          </div>
+        </section>
+
+        <!-- BARIS 3: GRAFIK HISTORIS + PETA LOKASI + LOG AKTIVITAS -->
+        <section class="row-bot-3">
+          <div class="glass-card">
+            <div class="panel-head-between">
+              <div class="panel-head" style="margin-bottom:0">
+                <span>📊</span>
+                <h3>Grafik Historis</h3>
+              </div>
+              <div class="time-pills">
+                <button class="t-pill">1 Jam</button>
+                <button class="t-pill active">6 Jam</button>
+                <button class="t-pill">1 Hari</button>
+                <button class="t-pill">1 Minggu</button>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="historicChart"></canvas>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="panel-head-between">
+              <div class="panel-head" style="margin-bottom:0">
+                <span>📍</span>
+                <h3>Lokasi Monitoring</h3>
+              </div>
+              <a href="https://www.iqair.com/id/wildfire/indonesia" target="_blank" rel="noopener" class="iqair-pill">IQAir Indonesia ↗</a>
+            </div>
+            <div id="indonesiaMap" class="dark-map-box"></div>
+          </div>
+
+          <div class="glass-card">
+            <div class="panel-head-between">
+              <div class="panel-head" style="margin-bottom:0">
+                <span>🕒</span>
+                <h3>Log Aktivitas Terbaru</h3>
+              </div>
+              <button class="link-btn" data-jump="history">Lihat Semua →</button>
+            </div>
+            <ul class="activity-timeline" id="activity-log-list"></ul>
+          </div>
+        </section>
+      </main>
+
+      <!-- VIEW 2: RIWAYAT DATA -->
+      <section id="view-history" class="hidden">
+        <div class="glass-card">
+          <h3 style="margin-bottom:1rem">Riwayat Pembacaan Sensor & Kesehatan Node LoRaWAN</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID Node</th>
+                  <th>Sektor Gambut</th>
+                  <th>Peran</th>
+                  <th>Baterai</th>
+                  <th>Sinyal RSSI</th>
+                  <th>Update Terakhir</th>
+                  <th>Status Node</th>
+                </tr>
+              </thead>
+              <tbody id="diag-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: NOTIFIKASI REGU -->
+      <section id="view-notifications" class="two-col-grid hidden">
+        <div class="glass-card">
+          <h3 style="margin-bottom:1rem">Tiket Peringatan Aktif (Model A & Model B)</h3>
+          <div id="ticket-list" class="ticket-stack"></div>
+        </div>
+        <div class="glass-card">
+          <h3 style="margin-bottom:1rem">Laporan Verifikasi Regu Lapangan</h3>
+          <form id="patrol-report-form" class="dark-form">
+            <div class="form-field">
+              <label>Pilih Tiket Peringatan</label>
+              <select id="patrol-ticket-select"></select>
+            </div>
+            <div class="form-field">
+              <label>Hasil Verifikasi di Koordinat</label>
+              <select id="patrol-finding">
+                <option value="DITEMUKAN_BARA">Ditemukan Bara Aktif di Bawah Permukaan</option>
+                <option value="SUDAH_MENYALA">Serasah Sudah Menyala (Flaming)</option>
+                <option value="NIHIL_AMAN">Nihil / Tidak Ditemukan Bara</option>
+                <option value="BELUM_DAPAT_DIVERIFIKASI">Belum Dapat Diverifikasi (Kendala Akses)</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label>Catatan Regu Lapangan</label>
+              <textarea id="patrol-notes" rows="3" placeholder="Tuliskan kondisi lapangan..."></textarea>
+            </div>
+            <button type="submit" class="btn-primary-glow">Simpan Hasil Verifikasi</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- VIEW 4: PENGATURAN NODE (ADMIN CRUD) -->
+      <section id="view-admin" class="two-col-grid hidden">
+        <div class="glass-card">
+          <div class="panel-head-between">
+            <h3>Manajemen Titik Sensor Terdaftar</h3>
+            <button class="btn-ghost" id="btn-reset-demo">Reset Demo</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Nama Sektor</th>
+                  <th>Koordinat</th>
+                  <th>Serasah</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="admin-nodes-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="glass-card">
+          <h3 style="margin-bottom:1rem">Tambah Titik Pantau Baru</h3>
+          <form id="admin-add-node-form" class="dark-form">
+            <div class="form-row-2">
+              <div class="form-field">
+                <label>ID Node (Contoh: DT-05)</label>
+                <input type="text" id="adm-node-id" placeholder="DT-05" required />
+              </div>
+              <div class="form-field">
+                <label>Peran Titik</label>
+                <select id="adm-node-role">
+                  <option value="PRIORITAS">PRIORITAS</option>
+                  <option value="PEMBANDING">PEMBANDING</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <label>Nama Sektor / Lokasi Gambut</label>
+              <input type="text" id="adm-sector" placeholder="Sektor C - Kanal Sebangau Utara" required />
+            </div>
+            <div class="form-row-2">
+              <div class="form-field">
+                <label>Latitude</label>
+                <input type="number" step="any" id="adm-lat" value="-2.291500" required />
+              </div>
+              <div class="form-field">
+                <label>Longitude</label>
+                <input type="number" step="any" id="adm-lng" value="113.931000" required />
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-field">
+                <label>Jenis Serasah</label>
+                <input type="text" id="adm-litter" value="Serasah pakis kering" required />
+              </div>
+              <div class="form-field">
+                <label>Ketebalan Serasah (cm)</label>
+                <input type="number" step="0.1" id="adm-thick" value="13.5" required />
+              </div>
+            </div>
+            <button type="submit" class="btn-primary-glow">+ Simpan Titik Sensor ke MySQL</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- VIEW 5: TENTANG -->
+      <section id="view-about" class="hidden">
+        <div class="glass-card">
+          <h3>DAHANATUNTA — Politeknik Elektronika Negeri Surabaya (PENS)</h3>
+          <p class="card-desc" style="max-width:760px; line-height:1.65; margin-top:0.6rem">
+            Sistem peringatan dini kebakaran lahan gambut berbasis sensor suhu multi-kedalaman (30 cm, 10 cm, dan antarmuka gambut–serasah), sensor kelembaban tanah, dan sensor gas karbon monoksida (CO) untuk mendeteksi pembakaran bawah permukaan (<em>smouldering</em>) dan memprediksi peluang transisi menuju api permukaan (<em>flaming</em>).
+          </p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="js/main.js"></script>
+</body>
+</html>
